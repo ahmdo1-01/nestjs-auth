@@ -1,8 +1,8 @@
-import { ConflictException, Controller, Injectable, Post } from "@nestjs/common";
+import { ConflictException, Controller, Injectable, NotFoundException, Post, UnauthorizedException } from "@nestjs/common";
 import { AuthDto } from "./dto/auth.dto";
 import * as bcrypt from 'bcrypt';
 import { JwtService } from "@nestjs/jwt";
-import { Response } from "express";
+import type { Response, Request } from "express";
 
 interface AuthenticatedUser {
     email: string,
@@ -16,13 +16,41 @@ export class AuthService {
     constructor (private readonly jwtService: JwtService) {}
     private authenticatedUsers: AuthenticatedUser[] = []
 
-    static async hashPassword(password: string) {
+    private async hashPassword(password: string) {
         const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS_FOR_PASSWORD_HASH);
         return hashedPassword;
     }
 
-    async signin() {
+    private async createAccessToken(res: Response, email: string) {
+        const jwtToken = this.jwtService.signAsync({
+            sub: email,
+            email: email
+        })
 
+        res.cookie('access_token', jwtToken, {
+            httpOnly: true, 
+            secure: process.env.NODE_ENV === 'production', 
+            sameSite: 'lax',
+            maxAge: 60 * 60 * 1000 // 1 hour
+        });
+    }
+
+    async signin(authDto: AuthDto, res: Response) {
+        const {email, password} = authDto
+
+        const authenticated_user = this.authenticatedUsers.find((authenticatedUser) => authenticatedUser.email == email) 
+        if (!authenticated_user) {
+            throw new NotFoundException(`No user with that email was found`)
+        }
+
+        const password_is_correct = await bcrypt.compare(password, authenticated_user.hashed_password)
+        if (!password_is_correct) {
+            throw new UnauthorizedException('Invalid email or password')
+        }
+
+        // Issue a new token on sign in
+        this.createAccessToken(res, email)
+        return {message: "Signed in successfully"}
     }
 
     async signup(authDto: AuthDto, res: Response) {
@@ -33,7 +61,7 @@ export class AuthService {
             throw new ConflictException(`Email already exists`) 
         }
         
-        const hashedPassword = await AuthService.hashPassword(password)
+        const hashedPassword = await this.hashPassword(password)
 
         // Supposed data base, in a real world scenario, we would store data in some MySQL database
         // and do something like db.query('INSERT INTO users (email, hashed_password) VALUES (?, ?))', [email, hashedPassword])
@@ -55,9 +83,24 @@ export class AuthService {
             sameSite: 'lax',
             maxAge: 60 * 60 * 1000 // 1 hour
         });
+
+        return {message: 'Signed in successfully'}
     }
 
-    async signout() {
+    async signout(res: Response, req: Request) {
+        const access_token = req.cookies?.access_token
 
+        if (!access_token) {
+            return { message: "No active login cookie found" }
+        }
+
+        res.clearCookie('access_token', {
+            httpOnly: true, 
+            secure: process.env.NODE_ENV === 'production', 
+            sameSite: 'lax',
+            maxAge: 60 * 60 * 1000 // 1 hour
+        })
+
+        return { message: 'Signed out successfully' };
     }
 }
