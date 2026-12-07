@@ -11,18 +11,22 @@ import { Request } from 'express';
 export class JwtAuthGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}
 
+  private extractToken(request: Request) {
+    return request.cookies.access_token;
+  }
+
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
 
     // 1. Extract token from "Authorization: Bearer <token>"
-    const token = this.extractTokenFromHeader(request);
-    if (!token) {
-      throw new UnauthorizedException('Missing authentication token');
+    const authentication_cookie = this.extractToken(request);
+    if (!authentication_cookie) {
+      throw new UnauthorizedException('Missing authentication cookie');
     }
 
     try {
       // Cryptographically verify signature & expiration (prevents role spoofing)
-      const payload = await this.jwtService.verifyAsync(token, {
+      const payload = await this.jwtService.verifyAsync(authentication_cookie, {
         secret: process.env.JWT_SECRET,
       });
 
