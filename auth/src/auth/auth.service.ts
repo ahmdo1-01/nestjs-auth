@@ -1,4 +1,4 @@
-import { ConflictException, Controller, Injectable, NotFoundException, Post, UnauthorizedException } from "@nestjs/common";
+import { ConflictException, Controller, Injectable, NotFoundException, Post, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { AuthDto } from "./dto/auth.dto";
 import * as bcrypt from 'bcrypt';
 import { JwtService } from "@nestjs/jwt";
@@ -102,5 +102,15 @@ export class AuthService {
         })
 
         return { message: 'Signed out successfully' };
+    }
+
+    async deleteUser(email: string) {
+        const email_already_exists = this.authenticatedUsers.find((authenticatedUser) => authenticatedUser.email == email) != undefined
+        if (!email_already_exists) {
+            throw new ConflictException(`User with that email does not exist`) 
+        }
+
+        this.authenticatedUsers = this.authenticatedUsers.filter((authenticatedUser) => authenticatedUser.email != email)
+        return {message: 'Deleted user successfully'}
     }
 }
