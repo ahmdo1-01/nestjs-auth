@@ -8,8 +8,8 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
   imports: [
     JwtModule.register({
         global: true,
-        secret: process.env.JWT_SECRET || 'super_secret_key',
-        signOptions: {'expiresIn': '1d'}
+        secret: process.env.JWT_SECRET,
+        signOptions: {'expiresIn': '1h'}
     })
   ],
   controllers: [AuthController],

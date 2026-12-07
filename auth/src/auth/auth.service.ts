@@ -72,17 +72,7 @@ export class AuthService {
             hashed_password: hashedPassword
         })
 
-        const jwtToken = this.jwtService.signAsync({
-            sub: email,
-            email: email
-        })
-
-        res.cookie('access_token', jwtToken, {
-            httpOnly: true, 
-            secure: process.env.NODE_ENV === 'production', 
-            sameSite: 'lax',
-            maxAge: 60 * 60 * 1000 // 1 hour
-        });
+        this.createAccessToken(res, email)
 
         return {message: 'Signed in successfully'}
     }
