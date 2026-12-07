@@ -25,7 +25,7 @@ export class RolesGuard implements CanActivate {
 
     // Ensure the user has all roles
     const user_has_all_roles = 
-        requiredRoles.filter((role) => role != user?.role)[0] != undefined
+        requiredRoles.filter((role) => role != user?.role)[0] == undefined
 
     if (!user_has_all_roles) {
         throw new ForbiddenException('You do not have the required roles.')
